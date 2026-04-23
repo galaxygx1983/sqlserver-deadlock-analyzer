@@ -1,13 +1,15 @@
 ---
 name: sqlserver-deadlock-analyzer
-description: Use when analyzing SQL Server deadlocks, deadlock graphs, blocking chains, or when user mentions deadlock detection, resolution, or prevention. Triggers on terms like deadlock, lock contention, blocking victim, lock timeout, 1205 error, or SQL Server performance issues related to locking. Use this skill whenever the user asks about database deadlocks, transaction blocking, or lock wait analysis, even if they don't explicitly ask for 'deadlock analysis'.
+description: Use when analyzing SQL Server deadlocks, deadlock graphs, blocking chains, or when user mentions deadlock detection, resolution, or prevention. Triggers on terms like deadlock, lock contention, blocking victim, lock timeout, 1205 error, or SQL Server performance issues related to locking. Use this skill whenever the user asks about database deadlocks, transaction blocking, or lock wait analysis, even if they don't explicitly ask for 'deadlock analysis'. 所有分析报告必须使用简体中文编写，必须对每一个死锁进行详细分析并归类。
 ---
 
-# SQL Server Deadlock Analyzer
+# SQL Server 死锁分析器
 
-## Overview
+## 概述
 
-A comprehensive toolkit for SQL Server deadlock capture, analysis, and resolution. Provides methods to extract deadlock information from Extended Events, analyze patterns in bulk, and generate actionable reports.
+SQL Server 死锁捕获、分析和解决的综合工具包。提供从扩展事件提取死锁信息、批量分析模式、生成可操作报告的方法。
+
+**重要说明:** 所有分析报告必须使用简体中文编写，必须对每一个死锁进行详细分析（可按类型归类）。
 
 ## When to Use
 
@@ -103,33 +105,51 @@ Use the bundled scripts in `scripts/` directory:
 
 ### scripts/analyze_deadlock.py
 
-Basic statistics extraction from deadlock CSV exports:
-- Transaction type distribution (SELECT, MERGE, UPDATE, DELETE)
-- Lock mode distribution (S, X, IX, U)
-- Affected tables and indexes
-- Client application sources
-- Wait resource types (RID, KEY, PAGE, OBJECT)
+死锁统计分析脚本（简体中文输出）：
+- 死锁类型分类（读写冲突、写写冲突、跨表死锁、索引竞争）
+- 事务类型分布（SELECT, MERGE, UPDATE, DELETE）
+- 锁模式分布（S, X, IX, U）
+- 受影响的表和索引
+- 客户端应用程序来源
+- 等待资源类型（RID, KEY, PAGE, OBJECT）
+- **每个死锁详细分析（自动归类）**
 
-**Usage:**
+**使用方法:**
 ```bash
-# Edit the CSV path in the script first
-python scripts/analyze_deadlock.py
+# 基本统计
+python scripts/analyze_deadlock.py deadlock_records.csv
+
+# 显示每个死锁详细分析
+python scripts/analyze_deadlock.py deadlock_records.csv --detail
+
+# 限制详细分析显示数量
+python scripts/analyze_deadlock.py deadlock_records.csv -d --limit 30
+
+# 输出到文件
+python scripts/analyze_deadlock.py deadlock_records.csv -d -o report.txt
 ```
 
 ### scripts/deadlock_pattern.py
 
-Deep pattern analysis:
-- Deadlock operation combinations (SELECT+MERGE, SELECT+UPDATE)
-- Time distribution by hour (identify peak contention)
-- Victim process analysis
-- Index contention analysis
-- Client conflict pairs (which applications deadlock together)
-- Wait time statistics
+死锁模式深度分析脚本（简体中文输出）：
+- 操作组合分析（SELECT+MERGE, SELECT+UPDATE等）
+- 时间分布（按小时、按日期）
+- 受害进程分析
+- 索引竞争分析
+- 客户端冲突配对
+- 等待时间统计（P95, P99）
+- 死锁链详细分析
 
-**Usage:**
+**使用方法:**
 ```bash
-# Edit the CSV path in the script first
-python scripts/deadlock_pattern.py
+# 基本模式分析
+python scripts/deadlock_pattern.py deadlock_records.csv
+
+# 显示死锁链详细分析
+python scripts/deadlock_pattern.py deadlock_records.csv --chain
+
+# 输出到文件
+python scripts/deadlock_pattern.py deadlock_records.csv -c -o pattern_report.txt
 ```
 
 ### Input Format

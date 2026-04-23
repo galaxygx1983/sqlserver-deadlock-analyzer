@@ -1,188 +1,270 @@
-# SQL Server Deadlock Analysis Report
+# SQL Server 死锁分析报告
 
-**Report Date:** YYYY-MM-DD
-**Analysis Period:** START_TIME ~ END_TIME (Beijing Time)
-**Database Instance:** INSTANCE_NAME
-**Total Deadlocks:** N
+**报告日期:** YYYY-MM-DD
+**分析时段:** START_TIME ~ END_TIME（北京时间）
+**数据库实例:** INSTANCE_NAME
+**死锁总数:** N
 
 ---
 
-## Executive Summary
+## 一、执行摘要
 
-| Finding | Details |
+| 发现项 | 详情 |
 |---------|---------|
-| **Deadlock Type** | [Typical pattern: Read-Write Conflict / Write-Write Conflict / Cross-Table Deadlock] |
-| **Primary Conflict** | [Main contention pattern, e.g., SELECT vs MERGE] |
-| **Victim Profile** | [99% SELECT queries] |
-| **Hot Tables** | [Table names with highest contention] |
-| **Hot Indexes** | [Index names with highest lock wait] |
-| **Peak Hours** | [Time windows with most deadlocks] |
+| **死锁类型** | [典型模式：读写冲突 / 写写冲突 / 跨表死锁] |
+| **主要冲突** | [主要竞争模式，如 SELECT vs MERGE] |
+| **受害者特征** | [99% SELECT查询] |
+| **热点表** | [竞争最激烈的表名] |
+| **热点索引** | [锁等待最多的索引名] |
+| **高峰时段** | [死锁最集中的时间窗口] |
 
-### Impact Assessment
+### 影响评估
 
-- **Deadlock Count:** N incidents
-- **Average Wait Time:** X seconds
-- **Max Wait Time:** Y seconds
-- **Peak Period:** HH:MM-HH:MM (X% of total)
+- **死锁数量:** N 次
+- **平均等待时间:** X 秒
+- **最大等待时间:** Y 秒
+- **高峰时段:** HH:MM-HH:MM（占总数的X%）
 
 ---
 
-## 1. Statistical Overview
+## 二、统计概览
 
-### 1.1 Operation Combinations
+### 2.1 死锁类型分类
 
-| Operation Combo | Count | Percentage |
-|-----------------|-------|------------|
+| 死锁类型 | 数量 | 占比 | 说明 |
+|----------|------|------|------|
+| 读写冲突 | N | X% | SELECT查询与写入操作之间的锁冲突 |
+| 写写冲突 | N | X% | 多个写入操作之间的锁冲突 |
+| 跨表死锁 | N | X% | 涉及多个表的锁资源形成的死锁链 |
+| 索引竞争 | N | X% | 多个索引资源之间的锁冲突 |
+
+### 2.2 操作组合统计
+
+| 操作组合 | 数量 | 占比 |
+|----------|------|------|
 | SELECT + MERGE | N | X% |
 | SELECT + UPDATE | N | X% |
 | MERGE + MERGE | N | X% |
-| Other | N | X% |
+| 其他 | N | X% |
 
-**Analysis:** [Brief interpretation of the dominant pattern]
+**分析说明:** [简要解读主要模式]
 
-### 1.2 Lock Mode Distribution
+### 2.3 锁模式分布
 
-| Lock Mode | Count | Description |
-|-----------|-------|-------------|
-| S | N | Shared lock (read operations) |
-| X | N | Exclusive lock (write operations) |
-| IX | N | Intent exclusive lock |
-| U | N | Update lock |
+| 锁模式 | 数量 | 说明 |
+|--------|------|------|
+| S | N | 共享锁（读操作） |
+| X | N | 排他锁（写操作） |
+| IX | N | 意向排他锁 |
+| U | N | 更新锁 |
 
-### 1.3 Wait Resource Types
+### 2.4 等待资源类型
 
-| Resource Type | Count | Percentage |
-|---------------|-------|------------|
-| KEY (Index) | N | X% |
-| RID (Row) | N | X% |
-| PAGE | N | X% |
-| OBJECT | N | X% |
+| 资源类型 | 数量 | 占比 |
+|----------|------|------|
+| KEY（索引锁） | N | X% |
+| RID（行锁） | N | X% |
+| PAGE（页锁） | N | X% |
+| OBJECT（对象锁） | N | X% |
 
-**Analysis:** [Key locks indicate index contention; RID indicates row-level contention]
+**分析说明:** KEY锁占主导表明索引竞争严重；RID占主导表明行级竞争
 
 ---
 
-## 2. Affected Database Objects
+## 三、涉及的数据库对象
 
-### 2.1 Hot Tables
+### 3.1 热点表
 
-| Table Name | Occurrences | Description |
-|------------|-------------|-------------|
-| dbo.table1 | N | [Business purpose] |
-| dbo.table2 | N | [Business purpose] |
+| 表名 | 出现次数 | 业务用途 |
+|------|----------|----------|
+| dbo.table1 | N | [业务描述] |
+| dbo.table2 | N | [业务描述] |
 
-### 2.2 Hot Indexes
+### 3.2 热点索引
 
-| Index Name | Table | Occurrences |
-|------------|-------|-------------|
+| 索引名 | 所属表 | 出现次数 |
+|--------|--------|----------|
 | IX_table_key | dbo.table | N |
 
-### 2.3 Client Sources
+### 3.3 客户端来源
 
-| Client Application | Deadlock Count |
-|--------------------|-----------------|
-| App Name 1 | N |
-| App Name 2 | N |
+| 客户端应用 | 死锁次数 |
+|------------|----------|
+| 应用名称 1 | N |
+| 应用名称 2 | N |
 
 ---
 
-## 3. Conflict Analysis
+## 四、冲突分析
 
-### 3.1 Client Pair Conflicts
+### 4.1 客户端配对冲突
 
-| Conflict Count | Client A | Client B |
-|----------------|----------|----------|
-| N | App 1 | App 2 |
-| N | App 1 | App 1 (internal) |
+| 冲突次数 | 客户端A | 客户端B |
+|----------|---------|---------|
+| N | 应用1 | 应用2 |
+| N | 应用1 | 应用1（内部） |
 
-### 3.2 Transaction Conflict Details
+### 4.2 事务冲突详情
 
-| Count | Party 1 Operation | Party 1 Source | Party 2 Operation | Party 2 Source |
-|-------|-------------------|----------------|--------------------|-----------------|
-| N | MERGE | App 1 | SELECT | App 2 |
-| N | MERGE | App 1 | SELECT | App 1 |
+| 次数 | 方1操作 | 方1来源 | 方2操作 | 方2来源 |
+|------|---------|---------|---------|---------|
+| N | MERGE | 应用1 | SELECT | 应用2 |
+| N | MERGE | 应用1 | SELECT | 应用1 |
 
-### 3.3 Deadlock Formation Mechanism
+### 4.3 死锁形成机制
 
 ```
-Timeline Analysis:
+时序分析:
 
-  Client A (Writer)              Client B (Reader)
+  客户端A（写入方）              客户端B（读取方）
   ──────────────────              ──────────────────
-  
-  T1: Acquire row X lock
-      ├─ Lock acquired
-      └─ Batch in progress...
-                                  T2: Scan index for S lock
-                                      ├─ Index S lock acquired
-                                      └─ Waiting for row S lock...
-  
-  T3: Need index X lock
-      ├─ Blocked by B's S lock
-      └─ DEADLOCK!
-                                  
-                                  T4: Selected as victim
-                                      └─ Transaction rolled back
+
+  T1: 获取行级X锁
+      ├─ 锁已获取
+      └─ 批量操作进行中...
+                                  T2: 扫描索引获取S锁
+                                      ├─ 索引S锁已获取
+                                      └─ 等待行级S锁...
+
+  T3: 需要索引X锁
+      ├─ 被B的S锁阻塞
+      └─ 死锁形成!
+
+                                  T4: 被选为牺牲者
+                                      └─ 事务回滚
 ```
 
 ---
 
-## 4. Time Distribution
+## 五、时间分布
 
-### 4.1 Hourly Distribution (Beijing Time)
+### 5.1 小时分布（北京时间）
 
-| Hour | Count | Distribution |
-|------|-------|--------------|
+| 时间 | 数量 | 分布图 |
+|------|------|--------|
 | 08:00 | N | ████████ |
 | 09:00 | N | ████████████████ |
 | ... | ... | ... |
 
-**Peak Analysis:** [Identify peak contention periods]
+**高峰分析:** [识别峰值竞争时段]
 
 ---
 
-## 5. Root Cause Analysis
+## 六、每个死锁详细分析
 
-### 5.1 Code Location (if applicable)
+本节对每个死锁事件进行详细分析，并按类型归类展示。
 
-**File:** `Path/To/File.cpp`
-**Line:** XXX
+### 6.1 读写冲突类型死锁（共N个）
+
+---
+
+#### 死锁 #1
+
+**发生时间:** YYYY-MM-DD HH:MM:SS（北京时间）
+
+**死锁类型:** 读写冲突
+
+**类型说明:** SELECT查询与MERGE操作之间的锁冲突
+
+**被牺牲进程:** process-xxxx
+
+- 应用程序: xxxxx
+- 主机名: xxxxx
+- 登录名: xxxxx
+- 事务类型: SELECT
+- 隔离级别: read committed (2)
+- SQL语句: SELECT * FROM dbo.table WHERE ...
+
+**参与进程:**
+
+进程1: ID=xxx, SPID=xxx
+  - 应用程序: xxxxx
+  - 事务类型: MERGE
+  - 锁模式: X
+  - 等待资源: KEY: 5:xxxxx
+  - SQL: MERGE INTO dbo.table ...
+
+进程2: ID=xxx, SPID=xxx
+  - 应用程序: xxxxx
+  - 事务类型: SELECT
+  - 锁模式: S
+  - 等待资源: KEY: 5:xxxxx
+  - SQL: SELECT * FROM dbo.table ...
+
+**锁资源:**
+  - 类型: KEY, 对象: dbo.table, 索引: IX_table_xxx, 模式: X
+  - 类型: KEY, 对象: dbo.table, 索引: IX_table_xxx, 模式: S
+
+**死锁形成分析:**
+  - 进程xxx持有KEY锁，等待其他KEY锁
+  - 进程xxx持有另一KEY锁，等待进程xxx持有的锁
+  - 形成循环等待链，导致死锁
+  - SQL Server选择进程xxx作为牺牲者，回滚其事务
+
+---
+
+#### 死锁 #2
+...（重复上述格式）
+
+---
+
+### 6.2 写写冲突类型死锁（共N个）
+
+---
+
+#### 死锁 #1
+...（同上格式）
+
+---
+
+### 6.3 跨表死锁类型（共N个）
+
+...（同上格式）
+
+---
+
+## 七、根本原因分析
+
+### 7.1 代码位置（如适用）
+
+**文件:** `Path/To/File.cpp`
+**行号:** XXX
 
 ```cpp
-// Code snippet showing the conflicting operations
-// Example: SELECT statement without NOLOCK
+// 展示冲突操作的代码片段
+// 示例：未使用NOLOCK的SELECT语句
 getCurVehicleGrp.sqlStr = "SELECT ... FROM table ...";
-getCurVehicleGrp.exeType = ::DataBase::ExeType::SynExeType;  // Synchronous execution
+getCurVehicleGrp.exeType = ::DataBase::ExeType::SynExeType;  // 同步执行
 ```
 
-### 5.2 Contributing Factors
+### 7.2 影响因素
 
-1. **Factor 1:** [e.g., Missing covering index causing key lookups]
-2. **Factor 2:** [e.g., High-frequency concurrent read/write on same table]
-3. **Factor 3:** [e.g., Long-running batch operations holding locks]
-4. **Factor 4:** [e.g., Default READ COMMITTED isolation level]
+1. **因素1:** [如：缺少覆盖索引导致键查找]
+2. **因素2:** [如：高频并发读写同一表]
+3. **因素3:** [如：长时间批量操作持有锁]
+4. **因素4:** [如：默认READ COMMITTED隔离级别]
 
 ---
 
-## 6. Recommendations
+## 八、解决方案建议
 
-### 6.1 Priority 1: Quick Fixes (Immediate)
+### 8.1 优先级1：快速修复（立即执行）
 
-**Option A: Add NOLOCK Hint**
+**方案A：添加NOLOCK提示**
 
 ```sql
--- Before
+-- 修改前
 SELECT * FROM dbo.table WHERE condition;
 
--- After
+-- 修改后
 SELECT * FROM dbo.table WITH (NOLOCK) WHERE condition;
 ```
 
-- **Impact:** High
-- **Effort:** Low
-- **Risk:** Dirty reads (acceptable for real-time monitoring queries)
+- **效果:** 高
+- **工作量:** 低
+- **风险:** 脏读（实时监控类查询可接受）
 
-**Option B: Application Retry Logic**
+**方案B：应用程序重试逻辑**
 
 ```csharp
 int maxRetries = 3;
@@ -192,17 +274,17 @@ for (int i = 0; i < maxRetries; i++)
     {
         return ExecuteQuery(sql);
     }
-    catch (SqlException ex) when (ex.Number == 1205) // Deadlock
+    catch (SqlException ex) when (ex.Number == 1205) // 死锁错误
     {
         if (i == maxRetries - 1) throw;
-        Thread.Sleep(500 * (i + 1)); // Exponential backoff
+        Thread.Sleep(500 * (i + 1)); // 指数退避
     }
 }
 ```
 
-### 6.2 Priority 2: Index Optimization (Short-term)
+### 8.2 优先级2：索引优化（短期）
 
-**Create Covering Index:**
+**创建覆盖索引:**
 
 ```sql
 CREATE NONCLUSTERED INDEX IX_table_covering
@@ -211,71 +293,72 @@ INCLUDE (col1, col2, col3, ...)
 WITH (DROP_EXISTING = ON, ONLINE = ON);
 ```
 
-- **Impact:** High
-- **Effort:** Medium
-- **Benefit:** Eliminates key lookups, reduces lock contention
+- **效果:** 高
+- **工作量:** 中
+- **收益:** 消除键查找，减少锁竞争
 
-### 6.3 Priority 3: Isolation Level (Medium-term)
+### 8.3 优先级3：隔离级别调整（中期）
 
-**Enable RCSI:**
+**启用RCSI:**
 
 ```sql
--- Check current setting
-SELECT name, is_read_committed_snapshot_on 
+-- 检查当前设置
+SELECT name, is_read_committed_snapshot_on
 FROM sys.databases WHERE name = 'your_database';
 
--- Enable (requires exclusive access)
+-- 启用（需要独占访问）
 ALTER DATABASE [your_database] SET READ_COMMITTED_SNAPSHOT ON;
 ```
 
-- **Impact:** High
-- **Effort:** Medium
-- **Consideration:** Increases TempDB usage
+- **效果:** 高
+- **工作量:** 中
+- **注意事项:** 增加TempDB使用量
 
-### 6.4 Priority 4: Batch Size Reduction (Long-term)
+### 8.4 优先级4：批量操作优化（长期）
 
-- Split large MERGE/UPDATE operations into smaller batches (50-100 rows)
-- Add delay between batches to reduce lock hold time
-
----
-
-## 7. Monitoring Recommendations
-
-### 7.1 Alert Thresholds
-
-| Metric | Warning | Critical |
-|--------|---------|----------|
-| Deadlocks per hour | > 5 | > 10 |
-| Average lock wait | > 2s | > 5s |
-| Blocking sessions | > 5 | > 10 |
-
-### 7.2 Ongoing Metrics
-
-- Deadlock frequency trend
-- Lock wait time distribution
-- Index usage statistics
-- Query plan analysis
-
-### 7.3 Regular Reviews
-
-- Weekly: Review deadlock logs
-- Monthly: Assess index efficiency
-- Quarterly: Optimize high-frequency queries
+- 将大MERGE/UPDATE操作拆分为小批次（50-100行）
+- 在批次之间添加延迟以减少锁持有时间
 
 ---
 
-## 8. Conclusion
+## 九、监控建议
 
-**Summary:** [Brief summary of findings and recommended actions]
+### 9.1 告警阈值
 
-**Immediate Actions:**
-1. [First priority action]
-2. [Second priority action]
+| 指标 | 警告阈值 | 严重阈值 |
+|------|----------|----------|
+| 每小时死锁数 | > 5 | > 10 |
+| 平均锁等待时间 | > 2秒 | > 5秒 |
+| 阻塞会话数 | > 5 | > 10 |
 
-**Long-term Strategy:**
-1. [Strategic improvement 1]
-2. [Strategic improvement 2]
+### 9.2 持续监控指标
+
+- 死锁频率趋势
+- 锁等待时间分布
+- 索引使用统计
+- 查询计划分析
+
+### 9.3 定期检查
+
+- 每周：检查死锁日志
+- 每月：评估索引效率
+- 每季度：优化高频查询
 
 ---
 
-*Report generated by SQL Server Deadlock Analyzer*
+## 十、结论
+
+**总结:** [简要总结发现和推荐行动]
+
+**立即行动:**
+1. [第一优先行动]
+2. [第二优先行动]
+
+**长期策略:**
+1. [战略改进1]
+2. [战略改进2]
+
+---
+
+*报告由 SQL Server 死锁分析器生成*
+*分析脚本版本: 2.0*
