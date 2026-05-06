@@ -113,10 +113,11 @@ Use the bundled scripts in `scripts/` directory:
 - 客户端应用程序来源
 - 等待资源类型（RID, KEY, PAGE, OBJECT）
 - **每个死锁详细分析（自动归类）**
+- 支持**文本**和**Markdown**两种输出格式
 
 **使用方法:**
 ```bash
-# 基本统计
+# 基本统计（文本格式）
 python scripts/analyze_deadlock.py deadlock_records.csv
 
 # 显示每个死锁详细分析
@@ -125,8 +126,11 @@ python scripts/analyze_deadlock.py deadlock_records.csv --detail
 # 限制详细分析显示数量
 python scripts/analyze_deadlock.py deadlock_records.csv -d --limit 30
 
-# 输出到文件
+# 输出到文本文件
 python scripts/analyze_deadlock.py deadlock_records.csv -d -o report.txt
+
+# 生成 Markdown 格式报告（推荐）
+python scripts/analyze_deadlock.py deadlock_records.csv --format markdown -o report.md
 ```
 
 ### scripts/deadlock_pattern.py
@@ -139,17 +143,21 @@ python scripts/analyze_deadlock.py deadlock_records.csv -d -o report.txt
 - 客户端冲突配对
 - 等待时间统计（P95, P99）
 - 死锁链详细分析
+- 支持**文本**和**Markdown**两种输出格式
 
 **使用方法:**
 ```bash
-# 基本模式分析
+# 基本模式分析（文本格式）
 python scripts/deadlock_pattern.py deadlock_records.csv
 
 # 显示死锁链详细分析
 python scripts/deadlock_pattern.py deadlock_records.csv --chain
 
-# 输出到文件
+# 输出到文本文件
 python scripts/deadlock_pattern.py deadlock_records.csv -c -o pattern_report.txt
+
+# 生成 Markdown 格式报告（推荐）
+python scripts/deadlock_pattern.py deadlock_records.csv --format markdown -o pattern_report.md
 ```
 
 ### Input Format
@@ -220,10 +228,10 @@ INCLUDE (all_selected_columns);
 
 | Path | Purpose |
 |------|---------|
-| scripts/analyze_deadlock.py | Basic deadlock statistics |
-| scripts/deadlock_pattern.py | Deep pattern analysis |
-| references/deadlock-guide.md | Extended capture methods |
-| templates/deadlock-report.md | Report template |
+| scripts/analyze_deadlock.py | 基础死锁统计分析（支持文本和Markdown输出） |
+| scripts/deadlock_pattern.py | 深度模式分析（支持文本和Markdown输出） |
+| references/deadlock-guide.md | 扩展捕获方法参考 |
+| templates/deadlock-report.md | 报告模板 |
 
 ## Quick Start
 

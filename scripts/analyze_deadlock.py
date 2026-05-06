@@ -311,16 +311,16 @@ def analyze_single_deadlock(deadlock):
 
     # 死锁基本信息
     if deadlock['beijing_time']:
-        analysis_lines.append(f"【发生时间】{deadlock['beijing_time'].strftime('%Y-%m-%d %H:%M:%S')}")
+        analysis_lines.append(f"**发生时间:** {deadlock['beijing_time'].strftime('%Y-%m-%d %H:%M:%S')}")
     else:
-        analysis_lines.append(f"【发生时间】{deadlock['timestamp']}")
+        analysis_lines.append(f"**发生时间:** {deadlock['timestamp']}")
 
-    analysis_lines.append(f"【死锁类型】{category}")
-    analysis_lines.append(f"【类型说明】{category_desc}")
+    analysis_lines.append(f"**死锁类型:** {category}")
+    analysis_lines.append(f"**类型说明:** {category_desc}")
 
     # 受害者进程
     victim = detail['victim_process']
-    analysis_lines.append(f"【被牺牲进程】{victim if victim else '未知'}")
+    analysis_lines.append(f"**被牺牲进程:** {victim if victim else '未知'}")
 
     # 查找受害者进程详细信息
     victim_proc = None
@@ -330,39 +330,48 @@ def analyze_single_deadlock(deadlock):
             break
 
     if victim_proc:
-        analysis_lines.append(f"  - 应用程序: {victim_proc['clientapp']}")
-        analysis_lines.append(f"  -主机名: {victim_proc['hostname']}")
-        analysis_lines.append(f"  -登录名: {victim_proc['loginname']}")
-        analysis_lines.append(f"  -事务类型: {victim_proc['transactionname']}")
-        analysis_lines.append(f"  -隔离级别: {victim_proc['isolationlevel']}")
+        analysis_lines.append("")
+        analysis_lines.append("**被牺牲进程详情:**")
+        analysis_lines.append(f"- 应用程序: {victim_proc['clientapp']}")
+        analysis_lines.append(f"- 主机名: {victim_proc['hostname']}")
+        analysis_lines.append(f"- 登录名: {victim_proc['loginname']}")
+        analysis_lines.append(f"- 事务类型: {victim_proc['transactionname']}")
+        analysis_lines.append(f"- 隔离级别: {victim_proc['isolationlevel']}")
         if victim_proc['sql_statement']:
-            analysis_lines.append(f"  -SQL语句: {victim_proc['sql_statement'][:300]}...")
+            analysis_lines.append(f"- SQL语句: {victim_proc['sql_statement'][:300]}...")
 
     # 参与进程列表
-    analysis_lines.append("\n【参与进程】")
+    analysis_lines.append("\n**参与进程:**")
     for i, p in enumerate(detail['processes'], 1):
-        analysis_lines.append(f"  进程{i}: ID={p['id']}, SPID={p['spid']}")
-        analysis_lines.append(f"    -应用程序: {p['clientapp']}")
-        analysis_lines.append(f"    -事务类型: {p['transactionname']}")
-        analysis_lines.append(f"    -锁模式: {p['lockMode']}")
-        analysis_lines.append(f"    -等待资源: {p['waitresource']}")
+        victim_marker = " **[受害者]**" if p['id'] == victim else ""
+        analysis_lines.append(f"**进程{i}**{victim_marker}: ID={p['id']}, SPID={p['spid']}")
+        analysis_lines.append(f"- 应用程序: {p['clientapp']}")
+        analysis_lines.append(f"- 事务类型: {p['transactionname']}")
+        analysis_lines.append(f"- 锁模式: {p['lockMode']}")
+        analysis_lines.append(f"- 等待资源: {p['waitresource']}")
         if p['sql_statement']:
             sql_preview = p['sql_statement'][:200]
-            analysis_lines.append(f"    -SQL: {sql_preview}...")
+            analysis_lines.append(f"- SQL: {sql_preview}...")
+        analysis_lines.append("")
 
     # 锁资源
-    analysis_lines.append("\n【锁资源】")
-    for r in detail['resources']:
-        analysis_lines.append(f"  -类型: {r['type']}, 对象: {r['objectname']}, 索引: {r['indexname']}, 模式: {r['mode']}")
+    analysis_lines.append("**锁资源:**")
+    if detail['resources']:
+        analysis_lines.append("| 类型 | 对象 | 索引 | 模式 |")
+        analysis_lines.append("|------|------|------|------|")
+        for r in detail['resources']:
+            analysis_lines.append(f"| {r['type']} | {r['objectname']} | {r['indexname']} | {r['mode']} |")
+    else:
+        analysis_lines.append("无锁资源信息")
 
     # 死锁链分析
-    analysis_lines.append("\n【死锁形成分析】")
+    analysis_lines.append("\n**死锁形成分析:**")
     if len(detail['processes']) >= 2:
         p1, p2 = detail['processes'][0], detail['processes'][1]
-        analysis_lines.append(f"  进程{p1['id']}持有锁资源，等待其他锁")
-        analysis_lines.append(f"  进程{p2['id']}持有另一锁资源，等待进程{p1['id']}持有的锁")
-        analysis_lines.append(f"  形成循环等待链，导致死锁")
-        analysis_lines.append(f"  SQL Server选择进程{victim}作为牺牲者，回滚其事务")
+        analysis_lines.append(f"- 进程{p1['id']} 持有锁资源，等待其他锁")
+        analysis_lines.append(f"- 进程{p2['id']} 持有另一锁资源，等待进程{p1['id']}持有的锁")
+        analysis_lines.append(f"- 形成循环等待链，导致死锁")
+        analysis_lines.append(f"- SQL Server 选择进程{victim}作为牺牲者，回滚其事务")
 
     report['analysis'] = '\n'.join(analysis_lines)
     return report
@@ -545,15 +554,173 @@ def print_detailed_analysis(stats, limit=20):
         print(f'{"─"*70}')
 
         for i, report in enumerate(category_reports[:limit], 1):
-            print(f'\n┌─ 死锁 #{i} ─────────────────────────────────────────────────────')
+            print(f'\n┌─ 死锁 #{i} ───────────────────────────────────────────────')
             print(report['analysis'])
-            print(f'└──────────────────────────────────────────────────────────────────')
+            print(f'└────────────────────────────────────────────────────────────')
 
             if i >= limit:
                 remaining = len(category_reports) - limit
                 if remaining > 0:
                     print(f'\n  ... 还有 {remaining} 个同类死锁未显示 ...')
                 break
+
+
+def generate_markdown_report(deadlocks, stats, limit=20):
+    """生成 Markdown 格式的报告"""
+    lines = []
+    
+    # 报告标题
+    lines.append('# SQL Server 死锁分析报告\n')
+    
+    # 基本信息
+    lines.append('**报告生成时间:** ' + datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+    lines.append(f'**死锁总数:** {len(deadlocks)}')
+    
+    if deadlocks and deadlocks[0]['beijing_time'] and deadlocks[-1]['beijing_time']:
+        lines.append(f'**时间范围（北京时间）:** {deadlocks[0]["beijing_time"]} ~ {deadlocks[-1]["beijing_time"]}')
+    
+    lines.append('\n---\n')
+    
+    # 执行摘要
+    lines.append('## 一、执行摘要\n')
+    
+    # 主要死锁类型
+    primary_category = stats['category_counts'].most_common(1)
+    if primary_category:
+        lines.append(f'- **主要死锁类型:** {primary_category[0][0]} ({primary_category[0][1]} 次)')
+    
+    # 热点表
+    top_tables = Counter(stats['tables']).most_common(3)
+    if top_tables:
+        hot_tables = ', '.join([f'{t[0]}({t[1]}次)' for t in top_tables])
+        lines.append(f'- **热点表:** {hot_tables}')
+    
+    lines.append('\n---\n')
+    
+    # 死锁类型分类
+    lines.append('## 二、死锁类型分类\n')
+    lines.append('| 死锁类型 | 数量 | 占比 |')
+    lines.append('|----------|------|------|')
+    for k, v in stats['category_counts'].most_common():
+        pct = v * 100 / len(deadlocks) if deadlocks else 0
+        lines.append(f'| {k} | {v} | {pct:.1f}% |')
+    
+    lines.append('\n')
+    
+    # 事务类型分布
+    lines.append('## 三、事务类型分布\n')
+    lines.append('| 事务类型 | 数量 |')
+    lines.append('|----------|------|')
+    for k, v in Counter(stats['transactions']).most_common():
+        lines.append(f'| {k} | {v} |')
+    
+    lines.append('\n')
+    
+    # 锁模式分布
+    lines.append('## 四、锁模式分布\n')
+    lines.append('| 锁模式 | 说明 | 数量 |')
+    lines.append('|--------|------|------|')
+    lock_mode_desc = {
+        'S': '共享锁（读操作）',
+        'X': '排他锁（写操作）',
+        'IX': '意向排他锁',
+        'U': '更新锁',
+        'SI': '共享意向锁',
+        'SIX': '共享意向排他锁'
+    }
+    for k, v in Counter(stats['lock_modes']).most_common():
+        desc = lock_mode_desc.get(k, k)
+        lines.append(f'| {k} | {desc} | {v} |')
+    
+    lines.append('\n')
+    
+    # 受影响的表
+    lines.append('## 五、受影响的表（Top 10）\n')
+    lines.append('| 表名 | 出现次数 |')
+    lines.append('|------|----------|')
+    for k, v in Counter(stats['tables']).most_common(10):
+        lines.append(f'| {k} | {v} |')
+    
+    lines.append('\n')
+    
+    # 客户端应用程序
+    lines.append('## 六、客户端应用程序来源（Top 10）\n')
+    lines.append('| 应用程序 | 出现次数 |')
+    lines.append('|----------|----------|')
+    for k, v in Counter(stats['clients']).most_common(10):
+        lines.append(f'| {k} | {v} |')
+    
+    lines.append('\n')
+    
+    # 等待资源类型
+    lines.append('## 七、等待资源类型\n')
+    lines.append('| 资源类型 | 数量 | 占比 |')
+    lines.append('|----------|------|------|')
+    resource_type_desc = {
+        'RID': '行锁（RID）',
+        'KEY': '索引锁（KEY）',
+        'PAGE': '页锁（PAGE）',
+        'OBJECT': '对象锁（OBJECT）'
+    }
+    resource_types = []
+    for r in stats['wait_resources']:
+        if r.startswith('RID:'):
+            resource_types.append('RID（行锁）')
+        elif r.startswith('KEY:'):
+            resource_types.append('KEY（索引锁）')
+        elif r.startswith('PAGE:'):
+            resource_types.append('PAGE（页锁）')
+        elif r.startswith('OBJECT:'):
+            resource_types.append('OBJECT（对象锁）')
+        else:
+            resource_types.append(r)
+    
+    resource_counts = Counter(resource_types)
+    total_resources = sum(resource_counts.values())
+    for k, v in resource_counts.most_common():
+        pct = v * 100 / total_resources if total_resources else 0
+        lines.append(f'| {k} | {v} | {pct:.1f}% |')
+    
+    lines.append('\n')
+    
+    # SQL语句类型分布
+    lines.append('## 八、SQL语句类型分布\n')
+    lines.append('| SQL类型 | 数量 |')
+    lines.append('|---------|------|')
+    sql_types = [get_sql_type(sql) for sql in stats['sql_statements']]
+    for k, v in Counter(sql_types).most_common():
+        lines.append(f'| {k} | {v} |')
+    
+    lines.append('\n---\n')
+    
+    # 详细分析
+    lines.append('## 九、每个死锁详细分析\n')
+    lines.append('本节对每个死锁事件进行详细分析，并按类型归类展示。\n')
+    
+    reports = stats['detailed_reports']
+    by_category = defaultdict(list)
+    for r in reports:
+        by_category[r['category']].append(r)
+    
+    for category, category_reports in by_category.items():
+        lines.append(f'### 9.{list(by_category.keys()).index(category) + 1} {category} 类型死锁（共 {len(category_reports)} 个）\n')
+        lines.append('---\n')
+        
+        for i, report in enumerate(category_reports[:limit], 1):
+            lines.append(f'#### 死锁 #{i}\n')
+            lines.append(report['analysis'])
+            lines.append('\n---\n')
+            
+            if i >= limit:
+                remaining = len(category_reports) - limit
+                if remaining > 0:
+                    lines.append(f'*... 还有 {remaining} 个同类死锁未显示 ...*\n')
+                break
+    
+    lines.append('\n---\n')
+    lines.append('*报告由 SQL Server 死锁分析器生成*')
+    
+    return '\n'.join(lines)
 
 
 def main():
@@ -566,8 +733,16 @@ def main():
                         help='详细分析显示的死锁数量上限（默认: 20）')
     parser.add_argument('--output', '-o', type=str, default=None,
                         help='输出报告到指定文件')
+    parser.add_argument('--format', '-f', type=str, choices=['text', 'markdown'], default='text',
+                        help='输出格式（text 或 markdown，默认: text）')
+    parser.add_argument('--markdown', '-m', action='store_true',
+                        help='（已弃用，使用 --format markdown）输出 Markdown 格式报告')
 
     args = parser.parse_args()
+    
+    # 兼容性处理
+    if args.markdown:
+        args.format = 'markdown'
 
     print(f'正在加载死锁记录: {args.csv_file}')
 
@@ -589,29 +764,39 @@ def main():
     stats = analyze_all_deadlocks(deadlocks)
 
     # 输出到文件或屏幕
-    if args.output:
-        import io
-        output_buffer = io.StringIO()
-
-        # 重定向输出
-        import sys as sys_module
-        old_stdout = sys_module.stdout
-        sys_module.stdout = output_buffer
-
-        print_report(deadlocks, stats)
-        if args.detail:
-            print_detailed_analysis(stats, args.limit)
-
-        sys_module.stdout = old_stdout
-
-        with open(args.output, 'w', encoding='utf-8') as f:
-            f.write(output_buffer.getvalue())
-
-        print(f'报告已保存到: {args.output}')
+    if args.format == 'markdown':
+        report = generate_markdown_report(deadlocks, stats, args.limit)
+        if args.output:
+            with open(args.output, 'w', encoding='utf-8') as f:
+                f.write(report)
+            print(f'Markdown 格式报告已保存到: {args.output}')
+        else:
+            print(report)
     else:
-        print_report(deadlocks, stats)
-        if args.detail:
-            print_detailed_analysis(stats, args.limit)
+        # 文本格式输出
+        if args.output:
+            import io
+            output_buffer = io.StringIO()
+
+            # 重定向输出
+            import sys as sys_module
+            old_stdout = sys_module.stdout
+            sys_module.stdout = output_buffer
+
+            print_report(deadlocks, stats)
+            if args.detail:
+                print_detailed_analysis(stats, args.limit)
+
+            sys_module.stdout = old_stdout
+
+            with open(args.output, 'w', encoding='utf-8') as f:
+                f.write(output_buffer.getvalue())
+
+            print(f'报告已保存到: {args.output}')
+        else:
+            print_report(deadlocks, stats)
+            if args.detail:
+                print_detailed_analysis(stats, args.limit)
 
 
 if __name__ == '__main__':

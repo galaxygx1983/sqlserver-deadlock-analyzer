@@ -450,6 +450,242 @@ def print_deadlock_chain_analysis(patterns, limit=10):
         print(f'\n  ... 还有 {remaining} 个死锁链未显示 ...')
 
 
+def generate_markdown_pattern_report(patterns, deadlocks, limit=10):
+    """生成 Markdown 格式的死锁模式分析报告"""
+    lines = []
+    
+    # 报告标题
+    lines.append('# SQL Server 死锁模式深度分析报告\n')
+    
+    # 基本信息
+    lines.append('**报告生成时间:** ' + datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+    lines.append(f'**死锁总数:** {len(deadlocks)}')
+    
+    if deadlocks and deadlocks[0]['beijing_time'] and deadlocks[-1]['beijing_time']:
+        lines.append(f'**时间范围（北京时间）:** {deadlocks[0]["beijing_time"]} ~ {deadlocks[-1]["beijing_time"]}')
+    
+    lines.append('\n---\n')
+    
+    # 执行摘要
+    lines.append('## 一、执行摘要\n')
+    
+    # 主要操作组合
+    trans_combos = {k: v for k, v in patterns['operation_combos'].items() if not k.startswith('SQL:')}
+    if trans_combos:
+        top_combo = Counter(trans_combos).most_common(1)
+        lines.append(f'- **主要操作组合:** {top_combo[0][0]} ({top_combo[0][1]} 次)')
+    
+    # 峰值时段
+    if patterns['hour_distribution']:
+        peak_hour = max(patterns['hour_distribution'].keys(), 
+                        key=lambda x: patterns['hour_distribution'][x])
+        lines.append(f'- **峰值时段:** {peak_hour}:00 ({patterns["hour_distribution"][peak_hour]} 次)')
+    
+    lines.append('\n---\n')
+    
+    # 操作组合分析
+    lines.append('## 二、操作组合分析\n')
+    
+    # 事务类型组合
+    trans_combos = {k: v for k, v in patterns['operation_combos'].items() if not k.startswith('SQL:')}
+    if trans_combos:
+        lines.append('### 2.1 事务类型组合\n')
+        lines.append('| 事务组合 | 次数 | 占比 |')
+        lines.append('|----------|------|------|')
+        for combo, count in Counter(trans_combos).most_common():
+            pct = count * 100 / len(deadlocks) if len(deadlocks) else 0
+            lines.append(f'| {combo} | {count} | {pct:.1f}% |')
+        
+        lines.append('\n')
+    
+    # SQL语句类型组合
+    sql_combos = {k.replace('SQL:', ''): v for k, v in patterns['operation_combos'].items() if k.startswith('SQL:')}
+    if sql_combos:
+        lines.append('### 2.2 SQL语句类型组合\n')
+        lines.append('| SQL组合 | 次数 | 占比 |')
+        lines.append('|---------|------|------|')
+        for combo, count in Counter(sql_combos).most_common():
+            pct = count * 100 / len(deadlocks) if len(deadlocks) else 0
+            lines.append(f'| {combo} | {count} | {pct:.1f}% |')
+    
+    lines.append('\n')
+    
+    # 时间分布
+    lines.append('## 三、时间分布（北京时间）\n')
+    
+    # 按小时分布
+    lines.append('### 3.1 按小时分布\n')
+    lines.append('| 小时 | 次数 | 分布 |')
+    lines.append('|------|------|------|')
+    
+    max_count = max(patterns['hour_distribution'].values()) if patterns['hour_distribution'] else 1
+    for h in sorted(patterns['hour_distribution'].keys()):
+        count = patterns['hour_distribution'][h]
+        bar_len = int(count * 20 / max_count) if max_count > 0 else 0
+        bar = '█' * bar_len
+        lines.append(f'| {h}:00 | {count} | {bar} |')
+    
+    lines.append('\n')
+    
+    # 按日期分布
+    if patterns['day_distribution']:
+        lines.append('### 3.2 按日期分布\n')
+        lines.append('| 日期 | 次数 |')
+        lines.append('|------|------|')
+        for day in sorted(patterns['day_distribution'].keys()):
+            count = patterns['day_distribution'][day]
+            lines.append(f'| {day} | {count} |')
+    
+    lines.append('\n')
+    
+    # 受害者进程分析
+    lines.append('## 四、受害者进程分析\n')
+    
+    lines.append('### 4.1 受害者事务类型\n')
+    lines.append('| 事务类型 | 次数 | 占比 |')
+    lines.append('|----------|------|------|')
+    total_victims = sum(patterns['victim_transactions'].values())
+    for k, v in patterns['victim_transactions'].most_common():
+        pct = v * 100 / total_victims if total_victims else 0
+        lines.append(f'| {k} | {v} | {pct:.1f}% |')
+    
+    lines.append('\n')
+    
+    lines.append('### 4.2 受害者SQL类型\n')
+    lines.append('| SQL类型 | 次数 |')
+    lines.append('|---------|------|')
+    for k, v in patterns['victim_sql_types'].most_common():
+        lines.append(f'| {k} | {v} |')
+    
+    lines.append('\n')
+    
+    lines.append('### 4.3 受害者来源应用（Top 10）\n')
+    lines.append('| 应用程序 | 次数 |')
+    lines.append('|----------|------|')
+    for k, v in patterns['victim_clients'].most_common(10):
+        lines.append(f'| {k} | {v} |')
+    
+    lines.append('\n')
+    
+    # 隔离级别分布
+    if patterns['isolation_levels']:
+        lines.append('## 五、隔离级别分布\n')
+        lines.append('| 隔离级别 | 次数 |')
+        lines.append('|----------|------|')
+        for level, count in patterns['isolation_levels'].most_common():
+            lines.append(f'| {level} | {count} |')
+        
+        lines.append('\n')
+    
+    # 锁资源类型
+    lines.append('## 六、锁资源类型统计\n')
+    lines.append('| 资源类型 | 次数 | 占比 |')
+    lines.append('|----------|------|------|')
+    total_resources = sum(patterns['resource_type_stats'].values())
+    for res_type, count in patterns['resource_type_stats'].most_common():
+        pct = count * 100 / total_resources if total_resources else 0
+        lines.append(f'| {res_type} | {count} | {pct:.1f}% |')
+    
+    lines.append('\n')
+    
+    # 表竞争分析
+    lines.append('## 七、表竞争分析（Top 15）\n')
+    lines.append('| 表名 | 出现次数 |')
+    lines.append('|------|----------|')
+    for tbl, count in patterns['table_conflicts'].most_common(15):
+        lines.append(f'| {tbl} | {count} |')
+    
+    lines.append('\n')
+    
+    # 索引竞争分析
+    if patterns['index_conflicts']:
+        lines.append('## 八、索引竞争分析（Top 10）\n')
+        lines.append('| 索引名 | 出现次数 |')
+        lines.append('|--------|----------|')
+        for idx, count in patterns['index_conflicts'].most_common(10):
+            lines.append(f'| {idx} | {count} |')
+        
+        lines.append('\n')
+    
+    # 客户端冲突配对
+    lines.append('## 九、客户端冲突配对（Top 10）\n')
+    lines.append('| 排名 | 客户端A | 客户端B | 冲突次数 |')
+    lines.append('|------|----------|----------|----------|')
+    for i, (pair, count) in enumerate(patterns['client_pairs'].most_common(10), 1):
+        client_a = pair[0][:40] + '...' if len(pair[0]) > 40 else pair[0]
+        client_b = pair[1][:40] + '...' if len(pair[1]) > 40 else pair[1]
+        lines.append(f'| {i} | {client_a} | {client_b} | {count} |')
+    
+    lines.append('\n')
+    
+    # 等待时间统计
+    if patterns['wait_times']:
+        lines.append('## 十、等待时间统计\n')
+        sorted_times = sorted(patterns['wait_times'])
+        lines.append(f'- **最小值:** {min(patterns["wait_times"])} 毫秒')
+        lines.append(f'- **最大值:** {max(patterns["wait_times"])} 毫秒')
+        lines.append(f'- **平均值:** {sum(patterns["wait_times"])/len(patterns["wait_times"]):.0f} 毫秒')
+        lines.append(f'- **中位数:** {sorted_times[len(sorted_times)//2]} 毫秒')
+        
+        p95_idx = int(len(sorted_times) * 0.95)
+        p99_idx = int(len(sorted_times) * 0.99)
+        lines.append(f'- **P95:** {sorted_times[p95_idx]} 毫秒')
+        lines.append(f'- **P99:** {sorted_times[p99_idx]} 毫秒')
+        
+        lines.append('\n')
+    
+    # 死锁链详细分析
+    if patterns['deadlock_chains']:
+        lines.append('---\n')
+        lines.append('## 十一、死锁链详细分析\n')
+        
+        chains = patterns['deadlock_chains'][:limit]
+        
+        for i, chain in enumerate(chains, 1):
+            lines.append(f'### 11.{i} 死锁链 #{i}\n')
+            
+            if chain['beijing_time']:
+                lines.append(f'**发生时间:** {chain["beijing_time"].strftime("%Y-%m-%d %H:%M:%S")}')
+            else:
+                lines.append(f'**发生时间:** {chain["timestamp"]}')
+            
+            lines.append('\n**参与进程:**\n')
+            for p in chain['processes']:
+                victim_mark = ' **[受害者]**' if p['id'] == chain['victim_id'] else ''
+                lines.append(f'- **进程{p["id"]}**{victim_mark}')
+                lines.append(f'  - SPID: {p["spid"]}')
+                lines.append(f'  - 应用: {p["clientapp"]}')
+                lines.append(f'  - 事务: {p["transactionname"]}')
+                lines.append(f'  - 锁模式: {p["lockMode"]}')
+                lines.append(f'  - 等待: {p["waitresource"]}')
+                if p['sql']:
+                    sql_preview = p['sql'][:200]
+                    lines.append(f'  - SQL: {sql_preview}...')
+            
+            lines.append('\n**死锁形成:**')
+            if len(chain['processes']) >= 2:
+                p1, p2 = chain['processes'][0], chain['processes'][1]
+                lines.append(f'- 进程{p1["id"]} 持有锁 → 等待进程{p2["id"]}的锁')
+                lines.append(f'- 进程{p2["id"]} 持有锁 → 等待进程{p1["id"]}的锁')
+                lines.append(f'- 形成循环等待 → 死锁!')
+                if chain['victim_id']:
+                    lines.append(f'- SQL Server牺牲进程{chain["victim_id"]}解除死锁')
+            
+            lines.append('\n---\n')
+            
+            if i >= limit:
+                break
+        
+        if len(patterns['deadlock_chains']) > limit:
+            remaining = len(patterns['deadlock_chains']) - limit
+            lines.append(f'*... 还有 {remaining} 个死锁链未显示 ...*\n')
+    
+    lines.append('\n---\n')
+    lines.append('*报告由 SQL Server 死锁分析器生成*')
+    
+    return '\n'.join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description='SQL Server 死锁模式深度分析工具')
     parser.add_argument('csv_file', nargs='?', default=DEFAULT_CSV_PATH,
@@ -460,8 +696,16 @@ def main():
                         help='死锁链分析显示数量上限（默认: 10）')
     parser.add_argument('--output', '-o', type=str, default=None,
                         help='输出报告到指定文件')
+    parser.add_argument('--format', '-f', type=str, choices=['text', 'markdown'], default='text',
+                        help='输出格式（text 或 markdown，默认: text）')
+    parser.add_argument('--markdown', '-m', action='store_true',
+                        help='（已弃用，使用 --format markdown）输出 Markdown 格式报告')
 
     args = parser.parse_args()
+    
+    # 兼容性处理
+    if args.markdown:
+        args.format = 'markdown'
 
     print(f'正在加载死锁记录: {args.csv_file}')
 
@@ -483,28 +727,39 @@ def main():
     patterns = analyze_patterns(deadlocks)
 
     # 输出到文件或屏幕
-    if args.output:
-        import io
-        output_buffer = io.StringIO()
-
-        import sys as sys_module
-        old_stdout = sys_module.stdout
-        sys_module.stdout = output_buffer
-
-        print_pattern_report(patterns, deadlocks)
-        if args.chain:
-            print_deadlock_chain_analysis(patterns, args.limit)
-
-        sys_module.stdout = old_stdout
-
-        with open(args.output, 'w', encoding='utf-8') as f:
-            f.write(output_buffer.getvalue())
-
-        print(f'报告已保存到: {args.output}')
+    if args.format == 'markdown':
+        # 对于 Markdown，默认包含死锁链详细分析（如果存在）
+        report = generate_markdown_pattern_report(patterns, deadlocks, args.limit)
+        if args.output:
+            with open(args.output, 'w', encoding='utf-8') as f:
+                f.write(report)
+            print(f'Markdown 格式报告已保存到: {args.output}')
+        else:
+            print(report)
     else:
-        print_pattern_report(patterns, deadlocks)
-        if args.chain:
-            print_deadlock_chain_analysis(patterns, args.limit)
+        # 文本格式输出
+        if args.output:
+            import io
+            output_buffer = io.StringIO()
+
+            import sys as sys_module
+            old_stdout = sys_module.stdout
+            sys_module.stdout = output_buffer
+
+            print_pattern_report(patterns, deadlocks)
+            if args.chain:
+                print_deadlock_chain_analysis(patterns, args.limit)
+
+            sys_module.stdout = old_stdout
+
+            with open(args.output, 'w', encoding='utf-8') as f:
+                f.write(output_buffer.getvalue())
+
+            print(f'报告已保存到: {args.output}')
+        else:
+            print_pattern_report(patterns, deadlocks)
+            if args.chain:
+                print_deadlock_chain_analysis(patterns, args.limit)
 
 
 if __name__ == '__main__':
